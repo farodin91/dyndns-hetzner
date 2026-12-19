@@ -2,21 +2,25 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/cruizba/publicip/v2"
 	"github.com/hetznercloud/hcloud-go/v2/hcloud"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const (
-	DefaultTTL  = 180
-	PublicIPTTL = 10
+	DefaultTTL      = 180
+	PublicIPTimeout = 10
 )
 
 type Config struct {
@@ -36,31 +40,13 @@ func main() {
 		configPath = "./config.yaml"
 	}
 
-	file, err := os.Open(configPath)
+	config, err := loadConfig(configPath)
 	if err != nil {
-		log.Fatal("Open config failed", err)
-	}
-	yamlData, err := io.ReadAll(file)
-	if err != nil {
-		log.Fatal("Open config failed", err)
-	}
-
-	var config Config
-	err = yaml.Unmarshal(yamlData, &config)
-	if err != nil {
-		log.Fatal("Parse config failed", err)
-	}
-
-	if config.Zone == "" {
-		log.Fatal("zone variable is required")
-	}
-
-	if config.TTL == 0 {
-		config.TTL = DefaultTTL
+		log.Fatal(err)
 	}
 
 	client := hcloud.NewClient(hcloud.WithToken(apiToken), hcloud.WithApplication("hetzner-dyndns", "1.0"))
-	ctx := context.Background()
+	ctx, _ := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 
 	publicIP, err := getOutboundIP(ctx)
 	if err != nil {
@@ -86,6 +72,34 @@ func main() {
 			ensureRecord(ctx, client, zone, recordName, publicIP.String(), config.TTL)
 		}
 	}
+}
+
+func loadConfig(path string) (Config, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return Config{}, fmt.Errorf("open config: %w", err)
+	}
+	defer file.Close()
+
+	yamlData, err := io.ReadAll(file)
+	if err != nil {
+		return Config{}, fmt.Errorf("read config: %w", err)
+	}
+
+	var config Config
+	if err := yaml.Unmarshal(yamlData, &config); err != nil {
+		return Config{}, fmt.Errorf("parse config: %w", err)
+	}
+
+	if config.Zone == "" {
+		return Config{}, errors.New("zone variable is required")
+	}
+
+	if config.TTL == 0 {
+		config.TTL = DefaultTTL
+	}
+
+	return config, nil
 }
 
 func ensureRecord(
@@ -175,7 +189,7 @@ func createRecord(
 }
 
 func getOutboundIP(ctx context.Context) (net.IP, error) {
-	ctx, cancel := context.WithTimeout(ctx, PublicIPTTL*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, PublicIPTimeout*time.Second)
 	defer cancel()
 	client := publicip.New()
 	result, err := client.Discover(ctx)
