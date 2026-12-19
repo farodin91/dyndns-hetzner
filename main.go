@@ -113,7 +113,9 @@ func ensureRecord(
 	if err != nil {
 		log.Fatalf("Failed to get RRSet: %v", err)
 	}
-	if resp.StatusCode != http.StatusOK {
+	// hcloud-go returns (nil, resp, nil) on 404; a missing RRSet must
+	// fall through to createRecord rather than fatal.
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
 		log.Fatalf("Failed to get RRSet with Status %d", resp.StatusCode)
 	}
 
