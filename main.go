@@ -113,22 +113,34 @@ func ensureRecord(
 	if err != nil {
 		log.Fatalf("Failed to get RRSet: %v", err)
 	}
-	if resp.StatusCode != http.StatusOK {
+	// hcloud-go returns (nil, resp, nil) on 404; a missing RRSet must
+	// fall through to createRecord rather than fatal.
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNotFound {
 		log.Fatalf("Failed to get RRSet with Status %d", resp.StatusCode)
 	}
 
-	// Check if RRSet exists and has the same IP
+	// Check if RRSet exists and already contains exactly the desired IP
+	// and TTL. updateRecord replaces the full record set, so any deviation
+	// — a stale value or extra records — triggers an update.
 	if rrset != nil && len(rrset.Records) > 0 {
 		currentIP := rrset.Records[0]
 		log.Printf("Current A record for %s in %s: %s", rrsetName, zone.Name, currentIP)
 
-		if publicIP == currentIP.Value {
-			log.Println("IP unchanged, no update needed")
+		recordsMatch := len(rrset.Records) == 1 && publicIP == currentIP.Value
+		ttlMatch := rrset.TTL != nil && *rrset.TTL == ttl
+
+		if recordsMatch && ttlMatch {
+			log.Println("IP and TTL unchanged, no update needed")
 			return
 		}
-		log.Printf("IP changed from %s to %s", currentIP.Value, publicIP)
 
-		updateRecord(ctx, client, zone, rrsetName, publicIP)
+		if !recordsMatch {
+			log.Printf("IP changed from %s to %s", currentIP.Value, publicIP)
+			updateRecord(ctx, client, zone, rrsetName, publicIP)
+		}
+		if !ttlMatch {
+			changeTTL(ctx, client, zone, rrsetName, ttl)
+		}
 	} else {
 		createRecord(ctx, client, zone, rrsetName, publicIP, ttl)
 	}
@@ -141,7 +153,7 @@ func updateRecord(
 	rrsetName, publicIP string,
 ) {
 	log.Printf("A record for %s found, updating RRSet with IP: %s", rrsetName, publicIP)
-	_, resp, err := client.Zone.SetRRSetRecords(ctx, &hcloud.ZoneRRSet{
+	_, _, err := client.Zone.SetRRSetRecords(ctx, &hcloud.ZoneRRSet{
 		Zone: zone,
 		Name: rrsetName,
 		Type: hcloud.ZoneRRSetTypeA,
@@ -155,10 +167,28 @@ func updateRecord(
 	if err != nil {
 		log.Fatalf("Failed to update RRSet: %v", err)
 	}
-	if resp.StatusCode >= http.StatusOK && resp.StatusCode <= http.StatusPartialContent {
-		log.Fatalf("Failed to update RRSet with Status %d", resp.StatusCode)
-	}
 	log.Println("Updated A record successfully")
+}
+
+func changeTTL(
+	ctx context.Context,
+	client *hcloud.Client,
+	zone *hcloud.Zone,
+	rrsetName string,
+	ttl int,
+) {
+	log.Printf("Updating TTL for %s to %d", rrsetName, ttl)
+	_, _, err := client.Zone.ChangeRRSetTTL(ctx, &hcloud.ZoneRRSet{
+		Zone: zone,
+		Name: rrsetName,
+		Type: hcloud.ZoneRRSetTypeA,
+	}, hcloud.ZoneRRSetChangeTTLOpts{
+		TTL: &ttl,
+	})
+	if err != nil {
+		log.Fatalf("Failed to change TTL for RRSet: %v", err)
+	}
+	log.Println("Updated TTL successfully")
 }
 
 func createRecord(
@@ -169,7 +199,7 @@ func createRecord(
 	ttl int,
 ) {
 	log.Printf("A record for %s not found, creating new RRSet with IP: %s", rrsetName, publicIP)
-	_, resp, err := client.Zone.CreateRRSet(ctx, zone, hcloud.ZoneRRSetCreateOpts{
+	_, _, err := client.Zone.CreateRRSet(ctx, zone, hcloud.ZoneRRSetCreateOpts{
 		Name: rrsetName,
 		Type: hcloud.ZoneRRSetTypeA,
 		TTL:  new(ttl),
@@ -181,9 +211,6 @@ func createRecord(
 	})
 	if err != nil {
 		log.Fatalf("Failed to create RRSet: %v", err)
-	}
-	if resp.StatusCode >= http.StatusOK && resp.StatusCode <= http.StatusPartialContent {
-		log.Fatalf("Failed to create RRSet with Status %d", resp.StatusCode)
 	}
 	log.Println("Created A record successfully")
 }
