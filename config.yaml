@@ -1,4 +1,12 @@
+# Hetzner DNS zone to manage (required).
+# Must match a zone configured in your Hetzner Cloud console.
+zone: "example.com"
+
+# DNS TTL in seconds for new records (optional, default: 180).
 ttl: 180
-zone: ""
+
+# List of record names to update with the host's public IPv4 address.
+# Use "@" for the zone apex, or subdomain labels like "www" or "home".
 records:
-  - ""
+  - "@"
+  - "www"
