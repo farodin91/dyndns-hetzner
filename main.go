@@ -15,7 +15,7 @@ import (
 
 	"github.com/cruizba/publicip/v2"
 	"github.com/hetznercloud/hcloud-go/v2/hcloud"
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 const (
