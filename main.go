@@ -23,6 +23,8 @@ const (
 	PublicIPTimeout = 10
 )
 
+var dryRun bool
+
 type Config struct {
 	TTL     int      `yaml:"ttl"`
 	Zone    string   `yaml:"zone"`
@@ -30,6 +32,11 @@ type Config struct {
 }
 
 func main() {
+	dryRun = os.Getenv("HETZNER_DNS_DRY_RUN") == "true"
+	if dryRun {
+		log.Println("Dry run mode: no changes will be applied")
+	}
+
 	apiToken := os.Getenv("HETZNER_DNS_API_TOKEN")
 	if apiToken == "" {
 		log.Fatal("HETZNER_DNS_API_TOKEN environment variable is required")
@@ -152,6 +159,10 @@ func updateRecord(
 	zone *hcloud.Zone,
 	rrsetName, publicIP string,
 ) {
+	if dryRun {
+		log.Printf("[dry-run] Would update A record for %s to IP: %s", rrsetName, publicIP)
+		return
+	}
 	log.Printf("A record for %s found, updating RRSet with IP: %s", rrsetName, publicIP)
 	_, _, err := client.Zone.SetRRSetRecords(ctx, &hcloud.ZoneRRSet{
 		Zone: zone,
@@ -177,6 +188,10 @@ func changeTTL(
 	rrsetName string,
 	ttl int,
 ) {
+	if dryRun {
+		log.Printf("[dry-run] Would update TTL for %s to %d", rrsetName, ttl)
+		return
+	}
 	log.Printf("Updating TTL for %s to %d", rrsetName, ttl)
 	_, _, err := client.Zone.ChangeRRSetTTL(ctx, &hcloud.ZoneRRSet{
 		Zone: zone,
@@ -198,6 +213,10 @@ func createRecord(
 	rrsetName, publicIP string,
 	ttl int,
 ) {
+	if dryRun {
+		log.Printf("[dry-run] Would create A record for %s with IP: %s (TTL: %d)", rrsetName, publicIP, ttl)
+		return
+	}
 	log.Printf("A record for %s not found, creating new RRSet with IP: %s", rrsetName, publicIP)
 	_, _, err := client.Zone.CreateRRSet(ctx, zone, hcloud.ZoneRRSetCreateOpts{
 		Name: rrsetName,
