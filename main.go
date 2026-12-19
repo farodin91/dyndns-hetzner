@@ -141,7 +141,7 @@ func updateRecord(
 	rrsetName, publicIP string,
 ) {
 	log.Printf("A record for %s found, updating RRSet with IP: %s", rrsetName, publicIP)
-	_, resp, err := client.Zone.SetRRSetRecords(ctx, &hcloud.ZoneRRSet{
+	_, _, err := client.Zone.SetRRSetRecords(ctx, &hcloud.ZoneRRSet{
 		Zone: zone,
 		Name: rrsetName,
 		Type: hcloud.ZoneRRSetTypeA,
@@ -155,9 +155,6 @@ func updateRecord(
 	if err != nil {
 		log.Fatalf("Failed to update RRSet: %v", err)
 	}
-	if resp.StatusCode >= http.StatusOK && resp.StatusCode <= http.StatusPartialContent {
-		log.Fatalf("Failed to update RRSet with Status %d", resp.StatusCode)
-	}
 	log.Println("Updated A record successfully")
 }
 
@@ -169,7 +166,7 @@ func createRecord(
 	ttl int,
 ) {
 	log.Printf("A record for %s not found, creating new RRSet with IP: %s", rrsetName, publicIP)
-	_, resp, err := client.Zone.CreateRRSet(ctx, zone, hcloud.ZoneRRSetCreateOpts{
+	_, _, err := client.Zone.CreateRRSet(ctx, zone, hcloud.ZoneRRSetCreateOpts{
 		Name: rrsetName,
 		Type: hcloud.ZoneRRSetTypeA,
 		TTL:  new(ttl),
@@ -181,9 +178,6 @@ func createRecord(
 	})
 	if err != nil {
 		log.Fatalf("Failed to create RRSet: %v", err)
-	}
-	if resp.StatusCode >= http.StatusOK && resp.StatusCode <= http.StatusPartialContent {
-		log.Fatalf("Failed to create RRSet with Status %d", resp.StatusCode)
 	}
 	log.Println("Created A record successfully")
 }
