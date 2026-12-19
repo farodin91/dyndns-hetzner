@@ -1,21 +1,7 @@
 # Open Findings
 
-Findings from the code review of `main.go`. Findings #1, #2, #3, #7, #8, #9, and #10 have been resolved. The items below
-remain open.
-
-## #4 — Only the first record in an RRSet is checked
-
-**File:** `main.go` — `ensureRecord()`
-
-```go
-currentIP := rrset.Records[0]
-```
-
-If an A record has multiple values (round-robin), only the first is compared.
-If it matches, the update is skipped even when other values are stale.
-
-**Fix:** Compare all records, or replace the full record set when any value
-differs from the desired IP.
+Findings from the code review of `main.go`. Findings #1, #2, #3, #4, #7, #8, #9,
+and #10 have been resolved. The items below remain open.
 
 ## #5 — TTL is never updated on existing records
 

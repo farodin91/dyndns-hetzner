@@ -117,12 +117,14 @@ func ensureRecord(
 		log.Fatalf("Failed to get RRSet with Status %d", resp.StatusCode)
 	}
 
-	// Check if RRSet exists and has the same IP
+	// Check if RRSet exists and already contains exactly the desired IP.
+	// updateRecord replaces the full record set, so any deviation —
+	// a stale value or extra records — triggers an update.
 	if rrset != nil && len(rrset.Records) > 0 {
 		currentIP := rrset.Records[0]
 		log.Printf("Current A record for %s in %s: %s", rrsetName, zone.Name, currentIP)
 
-		if publicIP == currentIP.Value {
+		if len(rrset.Records) == 1 && publicIP == currentIP.Value {
 			log.Println("IP unchanged, no update needed")
 			return
 		}
