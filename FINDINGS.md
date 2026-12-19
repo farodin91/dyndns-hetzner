@@ -1,18 +1,7 @@
 # Open Findings
 
-Findings from the code review of `main.go`. Findings #1, #2, #3, #4, #7, #8, #9,
-and #10 have been resolved. The items below remain open.
-
-## #5 — TTL is never updated on existing records
-
-**File:** `main.go` — `ensureRecord()` / `updateRecord()`
-
-`ensureRecord()` receives `ttl` but `updateRecord()` does not accept or use it.
-`SetRRSetRecords` only replaces record values, so a config TTL change is silently
-ignored for existing records.
-
-**Fix:** Pass `ttl` through to `updateRecord()` and include it in the update
-call (the Hetzner API may require a separate TTL update endpoint).
+Findings from the code review of `main.go`. Findings #1, #2, #3, #4, #5, #7, #8,
+#9, and #10 have been resolved. The item below remains open.
 
 ## #6 — Potential 404 handling issue
 
